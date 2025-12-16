@@ -1,12 +1,26 @@
 # =========================================================
-# Citizen FIR Portal (Demo)
+# Citizen FIR Portal (Demo) with JSON Persistence
 # Python + Streamlit
-# Experiential Learning Project
 # =========================================================
 
 import streamlit as st
 from datetime import datetime
 import uuid
+import json
+import os
+
+DATA_FILE = "firs.json"
+
+# ----------------- LOAD / SAVE FUNCTIONS -----------------
+def load_firs():
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r") as f:
+            return json.load(f)
+    return {}
+
+def save_firs(data):
+    with open(DATA_FILE, "w") as f:
+        json.dump(data, f, indent=4)
 
 # ----------------- PAGE CONFIG -----------------
 st.set_page_config(
@@ -15,82 +29,34 @@ st.set_page_config(
     layout="wide"
 )
 
-# ----------------- SESSION STATE -----------------
-if "firs" not in st.session_state:
-    st.session_state.firs = {}
+# ----------------- LOAD DATA -----------------
+firs = load_firs()
 
 if "admin_logged_in" not in st.session_state:
     st.session_state.admin_logged_in = False
 
-# ----------------- CUSTOM CSS -----------------
-st.markdown("""
-<style>
-body {
-    background-color: #0f172a;
-}
-.main {
-    background-color: #0f172a;
-}
-h1, h2, h3, h4, h5, h6, p, label {
-    color: #e5e7eb !important;
-}
-.stButton>button {
-    background-color: #2563eb;
-    color: white;
-    border-radius: 10px;
-    padding: 10px 20px;
-}
-.card {
-    background-color: #020617;
-    padding: 20px;
-    border-radius: 15px;
-    box-shadow: 0px 0px 15px rgba(0,0,0,0.4);
-}
-hr {
-    border: 1px solid #1e293b;
-}
-</style>
-""", unsafe_allow_html=True)
-
 # ----------------- SIDEBAR -----------------
 st.sidebar.title("📌 Navigation")
-page = st.sidebar.radio(
-    "Go to",
-    ["Home", "File FIR", "Track FIR", "Admin Login"]
-)
+page = st.sidebar.radio("Go to", ["Home", "File FIR", "Track FIR", "Admin Login"])
 
 # =========================================================
-# HOME PAGE
+# HOME
 # =========================================================
 if page == "Home":
-    st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.title("⚖️ Citizen FIR Portal (Demo)")
     st.write("""
-    This is a **demo web application** developed as part of the  
-    **Experiential Learning (EL) Project – Fundamentals of Indian Constitution**.
+    A demo FIR filing and tracking system developed as part of an
+    **Experiential Learning (EL) Project**.
 
-    The portal allows citizens to:
-    - File FIR complaints digitally  
-    - Track FIR status transparently  
-    - Enable admin/police authorities to manage FIRs  
-
-    **Constitutional Relevance:**
-    - Article 14 – Right to Equality  
-    - Article 21 – Right to Life and Personal Liberty  
-    - Article 39A – Access to Justice  
-
-    ⚠️ *This project is for academic purposes only and is not connected to any real police system.*
+    ⚠️ This is for educational use only and not connected to real police systems.
     """)
-    st.markdown("---")
     st.subheader("👨‍💻 Group Members")
     st.write("- Yashwanth K\n- Rohan J\n- Yash Raj\n- Shiv")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 # =========================================================
-# FILE FIR PAGE
+# FILE FIR
 # =========================================================
 elif page == "File FIR":
-    st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.header("📝 File a New FIR")
 
     with st.form("fir_form"):
@@ -98,7 +64,7 @@ elif page == "File FIR":
         contact = st.text_input("Contact Number / Email")
         address = st.text_area("Address")
         crime_type = st.selectbox(
-            "Type of Incident",
+            "Incident Type",
             ["Theft", "Assault", "Accident", "Cyber Crime", "Harassment", "Other"]
         )
         description = st.text_area("Incident Description")
@@ -107,34 +73,33 @@ elif page == "File FIR":
     if submit:
         if name and contact and description:
             fir_id = "FIR-" + uuid.uuid4().hex[:8].upper()
-            st.session_state.firs[fir_id] = {
+            firs[fir_id] = {
                 "name": name,
                 "contact": contact,
                 "address": address,
                 "crime_type": crime_type,
                 "description": description,
                 "status": "Submitted",
-                "notes": "FIR successfully registered.",
+                "notes": "FIR registered successfully.",
                 "time": datetime.now().strftime("%d-%m-%Y %H:%M:%S")
             }
-            st.success(f"✅ FIR Submitted Successfully!")
+            save_firs(firs)
+            st.success("✅ FIR Submitted Successfully")
             st.info(f"📄 Your FIR ID: **{fir_id}**")
         else:
-            st.error("❌ Please fill all required fields.")
-
-    st.markdown("</div>", unsafe_allow_html=True)
+            st.error("❌ Please fill all required fields")
 
 # =========================================================
-# TRACK FIR PAGE
+# TRACK FIR
 # =========================================================
 elif page == "Track FIR":
-    st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.header("🔍 Track FIR Status")
 
     fir_id = st.text_input("Enter FIR ID")
     if st.button("Check Status"):
-        if fir_id in st.session_state.firs:
-            fir = st.session_state.firs[fir_id]
+        firs = load_firs()
+        if fir_id in firs:
+            fir = firs[fir_id]
             st.success("✅ FIR Found")
             st.write(f"**Name:** {fir['name']}")
             st.write(f"**Crime Type:** {fir['crime_type']}")
@@ -144,13 +109,10 @@ elif page == "Track FIR":
         else:
             st.error("❌ Invalid FIR ID")
 
-    st.markdown("</div>", unsafe_allow_html=True)
-
 # =========================================================
-# ADMIN LOGIN PAGE
+# ADMIN LOGIN & DASHBOARD
 # =========================================================
 elif page == "Admin Login":
-    st.markdown("<div class='card'>", unsafe_allow_html=True)
     st.header("🔐 Admin / Police Login")
 
     if not st.session_state.admin_logged_in:
@@ -165,33 +127,27 @@ elif page == "Admin Login":
                 st.error("❌ Invalid credentials")
     else:
         st.success("Logged in as Admin")
+        firs = load_firs()
 
-        st.subheader("📂 FIR Management Dashboard")
-
-        if not st.session_state.firs:
+        if not firs:
             st.info("No FIRs available.")
         else:
-            for fid, fir in st.session_state.firs.items():
+            for fid, fir in firs.items():
                 with st.expander(fid):
-                    st.write(f"**Citizen Name:** {fir['name']}")
-                    st.write(f"**Crime Type:** {fir['crime_type']}")
                     status = st.selectbox(
                         "Update Status",
                         ["Submitted", "Under Investigation", "Resolved", "Closed"],
-                        index=["Submitted", "Under Investigation",
-                               "Resolved", "Closed"].index(fir["status"]),
+                        index=["Submitted", "Under Investigation", "Resolved", "Closed"].index(fir["status"]),
                         key=fid
                     )
-                    notes = st.text_area(
-                        "Admin Notes", fir["notes"], key=f"{fid}_notes")
+                    notes = st.text_area("Admin Notes", fir["notes"], key=f"{fid}_notes")
+
                     if st.button("Update FIR", key=f"{fid}_btn"):
-                        fir["status"] = status
-                        fir["notes"] = notes
-                        fir["time"] = datetime.now().strftime(
-                            "%d-%m-%Y %H:%M:%S")
+                        firs[fid]["status"] = status
+                        firs[fid]["notes"] = notes
+                        firs[fid]["time"] = datetime.now().strftime("%d-%m-%Y %H:%M:%S")
+                        save_firs(firs)
                         st.success("✅ FIR Updated Successfully")
 
         if st.button("Logout"):
             st.session_state.admin_logged_in = False
-
-    st.markdown("</div>", unsafe_allow_html=True)
